@@ -1,0 +1,16 @@
+/build/
+/beatoraja/mnir_public_v1/build/
+
+/beatoraja/mnir_public_v1/logs/*
+/beatoraja/mnir_public_v1/payloads/*
+/beatoraja/mnir_public_v1/queue/*
+/beatoraja/mnir_public_v1/records/*
+/beatoraja/mnir_public_v1/replays/*
+/beatoraja/mnir_public_v1/requests/*
+/beatoraja/mnir_public_v1/results/*
+/beatoraja/mnir_public_v1/state/*
+/beatoraja/mnir_public_v1/summaries/*
+/beatoraja/mnir_public_v1/temp/*
+
+*.class
+*.log

@@ -1,0 +1,53 @@
+{
+  "schema_version": "mnir_public_v1.allowed_clients.v1",
+  "policy": {
+    "reject_unknown_sha256": true,
+    "reject_wrong_player_hash": true,
+    "authority_source": "local_manifest_until_ir_managed_hash_list_is_connected"
+  },
+  "verified_at": "2026-06-17T00:00:00+09:00",
+  "clone_engines": [
+    {
+      "rule": "oraja",
+      "display": "beatoraja 0.8.8 oraja clone engine",
+      "authorized": true,
+      "sha256": "fa8fb06126da0b6cb10944a5ba870b9c7bb5eaab344a92378c3602afc312058c",
+      "source_repository": "https://github.com/exch-bms2/beatoraja",
+      "license": "GPL-3.0",
+      "notes": "SHA256 is for the user-provided beatoraja.jar used as the native oraja clone result engine. The public package does not include beatoraja.jar."
+    }
+  ],
+  "clients": [
+    {
+      "source_player": "lr2oraja",
+      "display": "LR2oraja Build 11611350155 (beatoraja 0.8.8)",
+      "authorized": true,
+      "sha256": "db21e7db3dea7f5a9c381f85fd7dcbc1f9999125c2e6a07db57860ffe60b10b0",
+      "source_repository": "https://github.com/wcko87/lr2oraja",
+      "source_release": "https://github.com/wcko87/lr2oraja/releases/tag/build11611350155",
+      "source_asset": "https://github.com/wcko87/lr2oraja/releases/download/build11611350155/LR2oraja.zip",
+      "asset_sha256": "3cdbe4ecabd7937003fc721cd2eb53af88e52881fc4920480526df6d70b9932b",
+      "notes": "SHA256 is for beatoraja.jar inside LR2oraja.zip. The public launcher authorizes by SHA256, not by jar file name."
+    },
+    {
+      "source_player": "lr2oraja-endlessdream",
+      "display": "LR2oraja-EndlessDream 0.4.0 Windows",
+      "authorized": true,
+      "sha256": "38101c00cb6918febb9e0671558ad9f11d1db842a699af1ee80ca5ba217bb249",
+      "source_repository": "https://github.com/seraxis/lr2oraja-endlessdream",
+      "source_release": "https://github.com/seraxis/lr2oraja-endlessdream/releases/tag/v0.4.0",
+      "source_asset": "https://github.com/seraxis/lr2oraja-endlessdream/releases/download/v0.4.0/lr2oraja-0.8.8-endlessdream-windows-0.4.0.jar",
+      "notes": "GitHub Release API reports the same sha256 digest for the Windows 0.4.0 asset."
+    },
+    {
+      "source_player": "lr2oraja-endlessdream",
+      "display": "LR2oraja-EndlessDream pre-release Windows",
+      "authorized": false,
+      "sha256": "01273be7bf17d9a564e5144025affa543635aeaa317e0efdb2d79783dac741a4",
+      "source_repository": "https://github.com/seraxis/lr2oraja-endlessdream",
+      "source_release": "https://github.com/seraxis/lr2oraja-endlessdream/releases/tag/pre-release",
+      "source_asset": "https://github.com/seraxis/lr2oraja-endlessdream/releases/download/pre-release/lr2oraja-0.8.8-endlessdream-windows-pre0.3.2.jar",
+      "notes": "Known newer pre-release as of 2026-06-17. Not authorized for public-v1 stable output by default."
+    }
+  ]
+}
