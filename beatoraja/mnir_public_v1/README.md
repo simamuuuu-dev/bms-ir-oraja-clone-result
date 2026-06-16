@@ -10,7 +10,7 @@ LR2orajaの1プレイから、LR2oraja本体の通常IR送信とは別に、beat
 
 追加でPython、pip、Node.js、外部ライブラリをインストールする必要はありません。
 
-この配布物はPowerShellスクリプトと同梱runner jarで動作します。実行にはWindows標準のPowerShellと、LR2oraja/beatoraja環境に含まれているJava/JRE/JDKを使います。
+この配布物はPowerShellスクリプトと同梱runner jarで動作します。実行にはWindows標準のPowerShellと、beatorajaフォルダ内に同梱されている `jre\bin\java.exe` または `jdk\bin\java.exe` だけを使います。PC全体のPATHに入っているJavaやJavaFXには依存しません。
 
 oraja clone resultの生成には、ユーザー環境の `beatoraja.jar` をclone engineとして使います。権利関係を明確にするため、配布物には `beatoraja.jar` やbeatorajaから抽出したclass群を同梱しません。`beatoraja` フォルダ直下に `beatoraja.jar` が無い場合、起動パネルで配置を求めます。
 
@@ -44,6 +44,8 @@ mnir_public_v1\open_public_v1_launcher.bat
 起動対象batから本体jar候補を抽出し、SHA256が許可リストと一致した場合だけ起動します。jar名では認証しません。選択したbatに `-javaagent` が含まれている場合は起動を拒否します。現候補では `public_v1_allowed_clients.json` を使いますが、IR管理者側の許可hashリスト/APIと擦り合わせた後は、そちらを参照する前提です。
 
 同時に、oraja clone engineとして使う `beatoraja.jar` の存在とSHA256も確認します。許可されていない `beatoraja.jar` ではclone resultを生成しません。
+
+clone再計算用のrunner jarはJava 21で動くclass versionに固定しています。runner jarが同梱Javaより新しいclass versionで作られている場合は、分かりやすいエラーを出して処理を止めます。
 
 固定batを使う場合:
 

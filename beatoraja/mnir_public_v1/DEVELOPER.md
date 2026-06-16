@@ -64,9 +64,11 @@ mnir_public_v1/
 8. 一時batが watcher を起動し、元batを変更せずに本体を起動する
 9. watcherが指定リプレイスロットの `.brd` 更新を待つ
 10. 更新された `.brd` をworkerへ渡す
-11. workerがrunner jarと `beatoraja.jar` をclasspathに入れてheadless再計算する
-12. `payloads/`, `queue/`, `records/`, `results/` に内部用clone resultを保存する
-13. `summaries/` に人間確認用の最小txtを保存する
+11. workerがbeatorajaフォルダ同梱の `jre\bin\java.exe` または `jdk\bin\java.exe` を選ぶ
+12. runner jarのclass versionが同梱Javaで実行可能か確認する
+13. workerがrunner jarと `beatoraja.jar` をclasspathに入れてheadless再計算する
+14. `payloads/`, `queue/`, `records/`, `results/` に内部用clone resultを保存する
+15. `summaries/` に人間確認用の最小txtを保存する
 
 ## 主要コンポーネント
 
@@ -112,6 +114,8 @@ GUIと起動前検証を担当します。
 主な処理:
 
 - `beatoraja.jar` のSHA256認証
+- beatorajaフォルダ同梱Javaのみを使用し、PATH上のJavaは使わない
+- runner jarのclass versionと同梱Java versionを検証する
 - `runners/oraja-headless-fast-preflight.jar` と `beatoraja.jar` をclasspathに設定
 - `.brd` からrequest JSONを生成
 - beatoraja native engineをGUIなしで駆動
@@ -131,6 +135,8 @@ GUIと起動前検証を担当します。
 このrunnerはbeatorajaの内部クラスに依存しており、一部でreflection / `Unsafe` を使います。これは本体プロセスのメモリを読むためではなく、GUIなしで必要なbeatorajaオブジェクトを構築するためです。
 
 この公開候補では、runner jarの対応ソースコードとビルド手順を `source/headless-runner/` に含めます。バイナリだけの配布にはしません。
+
+配布するrunner jarはJava 21向け、class file major version 65でビルドします。これにより、beatoraja 0.8.8系の同梱JRE 21でそのまま実行できます。workerはPC全体のJavaを探さず、beatorajaフォルダ内の同梱Javaだけを使います。
 
 ## 入力データ
 
@@ -264,6 +270,8 @@ EndlessDreamは通常プレイではLR2oraja仕様に近いですが、ED独自�
 
 - `run_public_v1_oraja_clone_worker.ps1`
   - `beatoraja.jar` hashを再検証しているか
+  - PATH上のJavaではなく、beatorajaフォルダ同梱Javaだけを使っているか
+  - runner jarのclass versionを事前検査しているか
   - 出力payloadにactual/clone分離フラグが入るか
   - clone engine hashがpayload/recordに残るか
   - IR直接送信をしていないか

@@ -32,7 +32,7 @@ if ($sources.Count -eq 0) { throw "No Java sources found in $srcRoot" }
 $sourceList = Join-Path $buildRoot 'sources.txt'
 $sources | Set-Content -LiteralPath $sourceList -Encoding ASCII
 
-& $javac -encoding UTF-8 -cp $beatorajaJar -d $classes "@$sourceList"
+& $javac --release 21 -encoding UTF-8 -cp $beatorajaJar -d $classes "@$sourceList"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 if (Test-Path -LiteralPath $OutJar) {

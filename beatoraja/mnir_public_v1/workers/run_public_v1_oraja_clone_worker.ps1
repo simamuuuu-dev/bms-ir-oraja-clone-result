@@ -54,6 +54,71 @@ function Get-Sha256Hex([string]$Path) {
     }
 }
 
+function Resolve-BundledJavaRuntime([string]$HomePath) {
+    $candidates = @(
+        (Join-Path $HomePath 'jre\bin\java.exe'),
+        (Join-Path $HomePath 'jdk\bin\java.exe')
+    )
+    foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath $candidate) {
+            return [System.IO.Path]::GetFullPath($candidate)
+        }
+    }
+    throw "bundled java.exe not found. public-v1 does not use PATH Java; place/use a beatoraja folder with jre\bin\java.exe or jdk\bin\java.exe: $HomePath"
+}
+
+function Get-JavaVersionText([string]$JavaPath) {
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $JavaPath
+        $psi.Arguments = '-version'
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $process = [System.Diagnostics.Process]::Start($psi)
+        if (-not $process.WaitForExit(5000)) {
+            try { $process.Kill() } catch {}
+            return 'java -version timed out'
+        }
+        $parts = @(
+            $process.StandardOutput.ReadToEnd(),
+            $process.StandardError.ReadToEnd()
+        ) | Where-Object { $_ }
+        ($parts -join "`n").Trim()
+    } catch {
+        "java -version failed: $($_.Exception.Message)"
+    }
+}
+
+function Get-JavaMajorVersion([string]$VersionText) {
+    $match = [regex]::Match($VersionText, 'version\s+"(?<major>\d+)')
+    if ($match.Success) { return [int]$match.Groups['major'].Value }
+    $match = [regex]::Match($VersionText, '^(?:openjdk|java)\s+(?<major>\d+)')
+    if ($match.Success) { return [int]$match.Groups['major'].Value }
+    0
+}
+
+function Get-ClassMajorVersionFromJar([string]$JarPath, [string]$ClassEntry) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($JarPath)
+    try {
+        $entry = $archive.GetEntry($ClassEntry)
+        if (-not $entry) { throw "class entry not found in jar: $ClassEntry" }
+        $stream = $entry.Open()
+        try {
+            $header = New-Object byte[] 8
+            $read = $stream.Read($header, 0, $header.Length)
+            if ($read -lt 8) { throw "class entry is too short: $ClassEntry" }
+            (($header[6] -shl 8) -bor $header[7])
+        } finally {
+            $stream.Dispose()
+        }
+    } finally {
+        $archive.Dispose()
+    }
+}
+
 function Get-NowUnixMs {
     [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 }
@@ -268,9 +333,7 @@ if (-not $TargetJar) {
 }
 
 $Runner = Join-Path $Root 'runners\oraja-headless-fast-preflight.jar'
-$Java = Join-Path $BeatorajaHome 'jdk\bin\java.exe'
-if (-not (Test-Path -LiteralPath $Java)) { $Java = Join-Path $BeatorajaHome 'jre\bin\java.exe' }
-if (-not (Test-Path -LiteralPath $Java)) { $Java = 'java' }
+$Java = Resolve-BundledJavaRuntime $BeatorajaHome
 
 if (-not (Test-Path -LiteralPath $Runner)) { throw "runner jar not found: $Runner" }
 $cloneEngineAuth = Get-CloneEngineAuthorization $Root $TargetJar
@@ -279,6 +342,23 @@ $cloneEngineJar = Get-HomeRelativePath $TargetJar $BeatorajaHome
 foreach ($dir in @('logs', 'replays', 'requests', 'results', 'payloads', 'queue', 'records', 'summaries')) {
     $path = Join-Path $Root $dir
     if (-not (Test-Path -LiteralPath $path)) { New-Item -ItemType Directory -Path $path | Out-Null }
+}
+
+$javaVersionText = Get-JavaVersionText $Java
+$javaMajorVersion = Get-JavaMajorVersion $javaVersionText
+$runnerClassMajorVersion = Get-ClassMajorVersionFromJar $Runner 'org/oraja/headlessprobe/ReplaySlotRequestExporter.class'
+if ($javaMajorVersion -gt 0) {
+    $maxClassMajorVersion = $javaMajorVersion + 44
+    if ($runnerClassMajorVersion -gt $maxClassMajorVersion) {
+        throw "runner jar class version $runnerClassMajorVersion is newer than bundled Java major $javaMajorVersion supports. Use the Java 21 public-v1 runner jar or a matching beatoraja bundled JRE."
+    }
+}
+$runtime = [ordered]@{
+    java_path = $Java
+    java_version = $javaVersionText
+    java_major_version = $javaMajorVersion
+    runner_class_major_version = $runnerClassMajorVersion
+    java_source = 'beatoraja_home_bundled_java_only'
 }
 
 $overallStart = Get-NowUnixMs
@@ -400,6 +480,7 @@ $common = [ordered]@{
     replay_input_fingerprint = $requestJson.replay_input_fingerprint
     replay_pattern_fingerprint = $requestJson.replay_pattern_fingerprint
     human_summary_file = $summaryPath
+    runtime = $runtime
 }
 
 $payload = [ordered]@{
@@ -458,6 +539,7 @@ $payload = [ordered]@{
         gauge_values_bits_csv = $driver.gauge_values_bits_csv
     }
     diagnostics = [ordered]@{
+        runtime = $common.runtime
         replay_input_source = $probe.replay_input_source
         tick_source = $driver.tick_source
         driver_tick_us = $driver.driver_tick_us
@@ -535,6 +617,7 @@ $record = [ordered]@{
     ir_payload_file = $payloadPath
     ir_queue_file = $queuePath
     human_summary_file = $summaryPath
+    runtime = $common.runtime
     chart = $payload.chart
     result = $result
     gauge = $payload.gauge

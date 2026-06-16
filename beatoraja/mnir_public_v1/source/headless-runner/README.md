@@ -22,6 +22,8 @@ powershell -ExecutionPolicy Bypass -File .\mnir_public_v1\source\headless-runner
 - `jdk\bin\javac.exe`
 - `jdk\bin\jar.exe`
 
+The runner is built with `--release 21` and must remain compatible with Java 21 (`class file major version 65`).
+
 The output jar is written to:
 
 ```text
