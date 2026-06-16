@@ -52,6 +52,86 @@ function Get-Sha256Hex([string]$Path) {
     }
 }
 
+function Resolve-BundledJavaRuntime {
+    $candidates = @(
+        (Join-Path $script:BeatorajaHome 'jre\bin\java.exe'),
+        (Join-Path $script:BeatorajaHome 'jdk\bin\java.exe')
+    )
+    foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath $candidate) {
+            return [System.IO.Path]::GetFullPath($candidate)
+        }
+    }
+    ''
+}
+
+function Get-JavaVersionText([string]$JavaPath) {
+    if (-not $JavaPath -or -not (Test-Path -LiteralPath $JavaPath)) { return '' }
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $JavaPath
+        $psi.Arguments = '-version'
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $process = [System.Diagnostics.Process]::Start($psi)
+        if (-not $process.WaitForExit(5000)) {
+            try { $process.Kill() } catch {}
+            return 'java -version timed out'
+        }
+        $parts = @(
+            $process.StandardOutput.ReadToEnd(),
+            $process.StandardError.ReadToEnd()
+        ) | Where-Object { $_ }
+        ($parts -join "`n").Trim()
+    } catch {
+        "java -version failed: $($_.Exception.Message)"
+    }
+}
+
+function Get-JavaMajorVersion([string]$VersionText) {
+    $match = [regex]::Match($VersionText, 'version\s+"(?<major>\d+)')
+    if ($match.Success) { return [int]$match.Groups['major'].Value }
+    $match = [regex]::Match($VersionText, '^(?:openjdk|java)\s+(?<major>\d+)')
+    if ($match.Success) { return [int]$match.Groups['major'].Value }
+    0
+}
+
+function Get-BundledJavaStatus {
+    $javaPath = Resolve-BundledJavaRuntime
+    if (-not $javaPath) {
+        return [pscustomobject]@{
+            IsSupported = $false
+            JavaPath = ''
+            VersionText = ''
+            MajorVersion = 0
+            Display = 'Java未検出'
+            Failure = "clone再計算用の同梱Javaが見つかりません。公式配布版beatorajaに含まれるJava 21以上のjre/bin/java.exeを使用してください。"
+        }
+    }
+    $versionText = Get-JavaVersionText $javaPath
+    $major = Get-JavaMajorVersion $versionText
+    if ($major -lt 21) {
+        return [pscustomobject]@{
+            IsSupported = $false
+            JavaPath = $javaPath
+            VersionText = $versionText
+            MajorVersion = $major
+            Display = "Java $major は非対応"
+            Failure = "clone再計算にはJava 21以上が必要です。現在の同梱JavaはJava $major です。公式配布版beatorajaに含まれるJava 21以上のJREを使用してください。"
+        }
+    }
+    [pscustomobject]@{
+        IsSupported = $true
+        JavaPath = $javaPath
+        VersionText = $versionText
+        MajorVersion = $major
+        Display = "Java $major OK"
+        Failure = ''
+    }
+}
+
 function Resolve-Under([string]$PathText, [string]$Base) {
     if ([System.IO.Path]::IsPathRooted($PathText)) {
         return [System.IO.Path]::GetFullPath($PathText)
@@ -464,6 +544,10 @@ function Assert-RequiredFiles([string]$SourcePlayer, [string]$SourceJar) {
     if (-not $cloneEngine.IsAuthorized) {
         throw $cloneEngine.Failure
     }
+    $javaStatus = Get-BundledJavaStatus
+    if (-not $javaStatus.IsSupported) {
+        throw $javaStatus.Failure
+    }
 
     $hashAuth = Get-ClientHashAuthorization $SourcePlayer $SourceJar
     if (-not $hashAuth.IsAuthorized) {
@@ -546,6 +630,12 @@ if ($SelfTest) {
     foreach ($err in $info.Errors) {
         Write-Host "[WARN] $err"
     }
+    $javaStatus = Get-BundledJavaStatus
+    Write-Host "CloneJavaPath=$($javaStatus.JavaPath)"
+    Write-Host "CloneJavaSupported=$($javaStatus.IsSupported)"
+    Write-Host "CloneJavaMajor=$($javaStatus.MajorVersion)"
+    if ($javaStatus.VersionText) { Write-Host "CloneJavaVersion=$($javaStatus.VersionText -replace '`r?`n', ' / ')" }
+    if ($javaStatus.Failure) { Write-Host "[WARN] $($javaStatus.Failure)" }
     $cloneEngine = Get-CloneEngineAuthorization
     Write-Host "CloneEngineJar=$($cloneEngine.JarPath)"
     Write-Host "CloneEngineAuthorized=$($cloneEngine.IsAuthorized)"
@@ -586,7 +676,7 @@ $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false
 $form.MinimizeBox = $true
-$form.ClientSize = New-Object System.Drawing.Size(760, 640)
+$form.ClientSize = New-Object System.Drawing.Size(760, 690)
 
 function New-Label([string]$Text, [int]$X, [int]$Y, [int]$W, [int]$H = 22) {
     $label = New-Object System.Windows.Forms.Label
@@ -633,27 +723,37 @@ $txtDetected.Size = New-Object System.Drawing.Size(228, 24)
 $txtDetected.ReadOnly = $true
 $form.Controls.Add($txtDetected)
 
-$form.Controls.Add((New-Label 'oraja clone engine' 16 160 150))
+$form.Controls.Add((New-Label 'clone再計算Java' 16 160 150))
+$txtCloneJava = New-Object System.Windows.Forms.TextBox
+$txtCloneJava.Location = New-Object System.Drawing.Point(166, 157)
+$txtCloneJava.Size = New-Object System.Drawing.Size(450, 24)
+$txtCloneJava.ReadOnly = $true
+$form.Controls.Add($txtCloneJava)
+
+$lblCloneJava = New-Label '' 16 188 720 34
+$form.Controls.Add($lblCloneJava)
+
+$form.Controls.Add((New-Label 'oraja clone engine' 16 226 150))
 $txtCloneEngine = New-Object System.Windows.Forms.TextBox
-$txtCloneEngine.Location = New-Object System.Drawing.Point(166, 157)
+$txtCloneEngine.Location = New-Object System.Drawing.Point(166, 223)
 $txtCloneEngine.Size = New-Object System.Drawing.Size(450, 24)
 $txtCloneEngine.ReadOnly = $true
 $form.Controls.Add($txtCloneEngine)
 
 $btnOpenHome = New-Object System.Windows.Forms.Button
 $btnOpenHome.Text = '配置先を開く'
-$btnOpenHome.Location = New-Object System.Drawing.Point(626, 155)
+$btnOpenHome.Location = New-Object System.Drawing.Point(626, 221)
 $btnOpenHome.Size = New-Object System.Drawing.Size(110, 28)
 $form.Controls.Add($btnOpenHome)
 
-$lblCloneEngine = New-Label '' 16 188 720 36
+$lblCloneEngine = New-Label '' 16 254 720 36
 $form.Controls.Add($lblCloneEngine)
 
-$lblConfig = New-Label '' 16 228 720 42
+$lblConfig = New-Label '' 16 294 720 42
 $form.Controls.Add($lblConfig)
 
 $grid = New-Object System.Windows.Forms.DataGridView
-$grid.Location = New-Object System.Drawing.Point(16, 274)
+$grid.Location = New-Object System.Drawing.Point(16, 340)
 $grid.Size = New-Object System.Drawing.Size(720, 142)
 $grid.ReadOnly = $true
 $grid.AllowUserToAddRows = $false
@@ -679,20 +779,20 @@ $form.Controls.Add($grid)
 
 $btnRefresh = New-Object System.Windows.Forms.Button
 $btnRefresh.Text = '設定再読み込み'
-$btnRefresh.Location = New-Object System.Drawing.Point(16, 430)
+$btnRefresh.Location = New-Object System.Drawing.Point(16, 496)
 $btnRefresh.Size = New-Object System.Drawing.Size(130, 30)
 $form.Controls.Add($btnRefresh)
 
 $btnRun = New-Object System.Windows.Forms.Button
 $btnRun.Text = 'Run'
-$btnRun.Location = New-Object System.Drawing.Point(626, 430)
+$btnRun.Location = New-Object System.Drawing.Point(626, 496)
 $btnRun.Size = New-Object System.Drawing.Size(110, 30)
 $btnRun.Font = New-Object System.Drawing.Font('Meiryo UI', 10, [System.Drawing.FontStyle]::Bold)
 $form.Controls.Add($btnRun)
 
 $txtLog = New-Object System.Windows.Forms.TextBox
-$txtLog.Location = New-Object System.Drawing.Point(16, 474)
-$txtLog.Size = New-Object System.Drawing.Size(720, 146)
+$txtLog.Location = New-Object System.Drawing.Point(16, 540)
+$txtLog.Size = New-Object System.Drawing.Size(720, 130)
 $txtLog.Multiline = $true
 $txtLog.ScrollBars = 'Vertical'
 $txtLog.ReadOnly = $true
@@ -709,9 +809,25 @@ function Get-SelectedSlot {
 
 $script:UiLaunchOk = $false
 $script:UiCloneEngineOk = $false
+$script:UiJavaOk = $false
 
 function Update-RunButtonState {
-    $btnRun.Enabled = ($script:UiLaunchOk -and $script:UiCloneEngineOk)
+    $btnRun.Enabled = ($script:UiLaunchOk -and $script:UiCloneEngineOk -and $script:UiJavaOk)
+}
+
+function Update-JavaView {
+    $javaStatus = Get-BundledJavaStatus
+    $script:UiJavaOk = [bool]$javaStatus.IsSupported
+    if ($javaStatus.IsSupported) {
+        $txtCloneJava.Text = "認証OK: $($javaStatus.Display)"
+        $txtCloneJava.BackColor = [System.Drawing.Color]::Honeydew
+        $lblCloneJava.Text = "path: $($javaStatus.JavaPath)`r`n$($javaStatus.VersionText -replace '`r?`n', ' / ')"
+    } else {
+        $txtCloneJava.Text = $javaStatus.Display
+        $txtCloneJava.BackColor = [System.Drawing.Color]::MistyRose
+        $lblCloneJava.Text = $javaStatus.Failure
+    }
+    Update-RunButtonState
 }
 
 function Update-CloneEngineView {
@@ -774,6 +890,7 @@ function Refresh-ConfigView {
     foreach ($err in $info.Errors) {
         Append-Log "[WARN] $err"
     }
+    Update-JavaView
     Update-CloneEngineView
     Update-LaunchProfileView
 }
@@ -832,6 +949,10 @@ $btnRun.Add_Click({
         $cloneEngine = Get-CloneEngineAuthorization
         if (-not $cloneEngine.IsAuthorized) {
             throw $cloneEngine.Failure
+        }
+        $javaStatus = Get-BundledJavaStatus
+        if (-not $javaStatus.IsSupported) {
+            throw $javaStatus.Failure
         }
         $info = Get-PlayerReplayConfig
         $slotInfo = $info.Slots | Where-Object { $_.Slot -eq $slotNumber } | Select-Object -First 1

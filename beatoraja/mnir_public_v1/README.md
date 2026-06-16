@@ -41,6 +41,8 @@ mnir_public_v1\open_public_v1_launcher.bat
 
 起動パネルは `config_sys.json` と現在の `config_player.json` から、スロット1-4のリプレイ自動保存設定を読み取り、選択スロットが常時保存かどうかを表示します。ここで表示するスロット番号はbeatoraja/LR2orajaのGUI上のスロット1-4です。
 
+起動パネルはclone再計算に使う同梱Javaのバージョンも表示します。Java 21未満の場合はRunできません。公式配布版beatorajaに含まれるJava 21以上のJREを使用してください。
+
 起動対象batから本体jar候補を抽出し、SHA256が許可リストと一致した場合だけ起動します。jar名では認証しません。選択したbatに `-javaagent` が含まれている場合は起動を拒否します。現候補では `public_v1_allowed_clients.json` を使いますが、IR管理者側の許可hashリスト/APIと擦り合わせた後は、そちらを参照する前提です。
 
 同時に、oraja clone engineとして使う `beatoraja.jar` の存在とSHA256も確認します。許可されていない `beatoraja.jar` ではclone resultを生成しません。

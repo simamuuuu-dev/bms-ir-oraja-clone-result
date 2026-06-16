@@ -81,6 +81,7 @@ GUIと起動前検証を担当します。
 - LR2oraja/EndlessDream起動batの選択
 - リプレイスロット1-4の選択
 - `config_sys.json` と `config_player.json` からリプレイ自動保存設定を表示
+- clone再計算に使うbeatorajaフォルダ同梱Javaのバージョンを表示し、Java 21未満ならRun不可にする
 - 起動対象jarのSHA256認証
 - clone engine用 `beatoraja.jar` の存在確認とSHA256認証
 - 一時bat生成
@@ -262,6 +263,7 @@ EndlessDreamは通常プレイではLR2oraja仕様に近いですが、ED独自�
   - `-javaagent` を含む元batを拒否しているか
   - jar認証がSHA256ベースか
   - `beatoraja.jar` 不在時にRunできないか
+  - 同梱JavaがJava 21未満のときRunできないか
 
 - `watch_replay_slot4.ps1`
   - 通常リプレイスロットだけを見ているか
